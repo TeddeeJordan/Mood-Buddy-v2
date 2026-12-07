@@ -23,4 +23,4 @@ Local SQLite reads go through TanStack Query for caching and invalidation; they 
 - The app needs a development build; Expo Go is not supported (MMKV and Nitro modules).
 - Extra dependencies compared with an Expo-only stack; swapping any of them needs owner sign-off.
 - A native build of MMKV 4.3.2 / Nitro 0.37.1 on RN 0.86.3 is still to be confirmed on a device (SPEC Verification log).
-- Axios and FlashList are chosen but not installed yet.
+- Axios is installed (the Daily Inspiration quote is its first use; see [ADR 015](015-http-client-and-third-party-content.md)). FlashList is chosen but not installed yet.

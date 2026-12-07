@@ -1,6 +1,6 @@
 # Architecture
 
-A short map of the code as it is today (foundation plus the Home check-in; Dashboard, Diary, Profile, Settings and Chat are placeholders). Rules live in [../CLAUDE.md](../CLAUDE.md); decisions in [SPEC.md](SPEC.md) and [adr/](adr/README.md).
+A short map of the code as it is today (foundation, the Home check-in and Profile, including the Daily Inspiration quote; Dashboard, Diary, Settings and Chat are placeholders). Rules live in [../CLAUDE.md](../CLAUDE.md); decisions in [SPEC.md](SPEC.md) and [adr/](adr/README.md).
 
 ## Folder map
 
@@ -8,23 +8,25 @@ A short map of the code as it is today (foundation plus the Home check-in; Dashb
 |---|---|
 | `src/app/` | Expo Router routes (D38). Thin: re-export a screen plus route options. `_layout.tsx` (root Stack), `(drawer)/_layout.tsx`, `(drawer)/(tabs)/_layout.tsx` and screens `index`, `dashboard`, `diary`, `profile`, `settings`; `chat.tsx` |
 | `src/ui/screens/` | One folder per screen (`HomeScreen`, `DashboardScreen`, `DiaryScreen`, `ProfileScreen`, `SettingsScreen`, `ChatScreen`) |
-| `src/ui/components/` | Shared components: `AppProviders`, `ThemedPaperProvider`, `AppReadyGate`, `AppErrorBoundary`, `AppDrawerContent`, `ScreenHeader`, `EmojiPicker` (one radio row per scale), `NoteFields` (three note inputs) |
+| `src/ui/components/` | Shared components: `QuoteCard` (Profile's Daily Inspiration card), `AppProviders`, `ThemedPaperProvider`, `AppReadyGate`, `AppErrorBoundary`, `AppDrawerContent`, `ScreenHeader` (title, optional trailing `actions`), `EmojiPicker` (one radio row per scale), `NoteFields` (three note inputs), `LeaveGuardProvider` (shared leave-guard registry around the Drawer), `ProfileAvatar` (photo or placeholder) |
 | `src/ui/widgets/` | Small reusable widgets: `HapticTabButton`, `EmojiTile` (one radio tile), `TabBarIcon` (`TabBarIcon`, `useTabBarIcon`, `TabSelectedContext`: renders only the visible tab icon layer) |
-| `src/hooks/` | Cross-screen hooks: `useAppBootstrap`, `useQueryFocusManager`, `useRepositories` (binds repositories to the SQLite connection; the seam screen tests mock), `useCheckInMutation`, `useScrollIntoView` (scrolls a focused field into view above the keyboard with a 16pt margin; used by Home via `NoteFields`) |
-| `src/services/db/` | SQLite: `migrations.ts`, `schema.v1.ts`, repositories: `entriesRepository` and `promptsRepository` are implemented (factories over the structural `SqlDatabase` type, [ADR 008](adr/008-repositories-over-structural-db-type.md)); `profileRepository` is still an interface only |
-| `src/services/storage/` | `mmkv.ts` (single instance), `settingsStorage.ts` (typed MMKV access), `secureKeyStore.ts` (API key in SecureStore), `firstRun.ts`, `backupExclusion.ts` (JS wrapper for the `NoBackup` module, verification only) |
-| `src/services/query/` | `queryClient.ts`, `queryKeys.ts` |
+| `src/hooks/` | Cross-screen hooks: `useAppBootstrap`, `useQueryFocusManager`, `useRepositories` (binds repositories to the SQLite connection; the seam screen tests mock), `useCheckInMutation`, `useProfileQuery`, `useDailyQuote` (today's quote through TanStack Query; the only reader/writer of `quote_cache`), `useSaveProfileMutation`, `useLeaveGuard` (leave-guard registry and hooks), `useFontScaleRelayoutPass`, `useScrollIntoView` (scrolls a focused field into view above the keyboard with a 16pt margin; used by Home via `NoteFields`) |
+| `src/services/db/` | SQLite: `migrations.ts`, `schema.v1.ts`, repositories: `entriesRepository` and `promptsRepository` are implemented (factories over the structural `SqlDatabase` type, [ADR 008](adr/008-repositories-over-structural-db-type.md)); `profileRepository` (`createProfileRepository`: `getProfile`, `saveProfile` upsert, `resetProfile`) is also on `SqlDatabase` |
+| `src/services/storage/` | `mmkv.ts` (single instance), `settingsStorage.ts` (typed MMKV access), `secureKeyStore.ts` (API key in SecureStore), `profilePhotoStorage.ts` (profile photo files and the picker cache sweep), `firstRun.ts`, `backupExclusion.ts` (JS wrapper for the `NoBackup` module, verification only) |
+| `src/services/http/` | `httpClient.ts`: the single Axios instance, `HttpError`, HTTPS and error-sanitizing interceptors |
+| `src/services/zenquotes/` | `zenQuotesService.ts`: `fetchRandomQuote`, response validation (`parseRandomQuoteResponse`, `normalizeQuote`) |
+| `src/services/query/` | `queryClient.ts`, `queryKeys.ts` (includes `quote(localDate)`) |
 | `src/state/` | Redux: `store.ts`, `settingsSlice.ts`, `persistSettings.ts` (MMKV middleware), `hooks.ts` |
 | `src/themes/` | `palettes.ts`, `paperTheme.ts`, `useAppTheme.ts`, `contrast.ts` |
-| `src/constants/` | `database.ts`, `limits.ts`, `scales.ts`, `storageKeys.ts`, `dataLocations.ts` (where data lives; no-backup rule) |
-| `src/utils/` | `dates.ts`, `tabAccessibility.ts`, `checkIn.ts` (form to new entry), `diaryPrompt.ts` (prompt text), `postCheckIn.ts` (what follows a save) |
+| `src/constants/` | `database.ts`, `limits.ts`, `scales.ts`, `storageKeys.ts`, `textScaling.ts` (`UNCAPPED_FONT_SCALE`, relayout delay), `env.ts` (validated public env, `getEnv()`), `dataLocations.ts` (where data lives, incl. `PROFILE_PHOTO_DIR`; no-backup rule) |
+| `src/utils/` | `dates.ts`, `tabAccessibility.ts`, `checkIn.ts` (form to new entry), `diaryPrompt.ts` (prompt text), `postCheckIn.ts` (what follows a save), `profile.ts` (bio clamp and counter text) |
 | `src/types/` | `dates.ts`, `db.ts` (rows and `SqlDatabase`), `settings.ts` |
 | `src/tests/` | `__tests__/`, `__mocks__/`, `helpers/`, `setup.ts` |
 | `modules/no-backup/` | Local Expo module, iOS only, autolinked from `./modules`: an AppDelegate subscriber marks `Documents/` and `Library/Application Support/` excluded from backup at every launch (D49, [ADR 006](adr/006-no-backup.md)) |
 
 `plugins/` holds local Expo config plugins (see [Native config](#native-config-cng-and-plugins)).
 
-Not built yet (planned in the spec): `src/services/anthropic/`, `src/services/notifications/`, a `chat` Redux slice, `src/constants/env.ts`, `.env.example`, Axios and FlashList. Environment variables arrive with Axios; see [Environment variables](#environment-variables).
+Not built yet (planned in the spec): `src/services/anthropic/`, `src/services/notifications/`, a `chat` Redux slice and FlashList. Axios, `src/constants/env.ts` and `.env.example` exist (Daily Inspiration); see [Environment variables](#environment-variables) and [HTTP layer](#http-layer).
 
 Each component, screen or widget has its own PascalCase folder: `Name.tsx` (view), `Name.props.ts` (prop types and styles) and `useName.ts` (logic, when there is any).
 
@@ -44,7 +46,25 @@ Root Stack → Drawer → JS Tabs; Chat is a root Stack screen. See [ADR 001](ad
 
 ## Environment variables
 
-None exist yet. They arrive with the Axios feature (policy in [ADR 009](adr/009-env-files-policy.md)): only `.env.example` is committed, `.env` is git-ignored, and values are public `EXPO_PUBLIC_*` only, read once in `src/constants/env.ts`. EAS builds use EAS environment variables.
+| Variable | Purpose | Default in `.env.example` |
+|---|---|---|
+| `EXPO_PUBLIC_ZENQUOTES_URL` | ZenQuotes random-quote endpoint (Daily Inspiration) | `https://zenquotes.io/api/random` |
+
+Policy: [ADR 009](adr/009-env-files-policy.md). Only `.env.example` is committed; every `.env*` file is git-ignored; each developer runs `cp .env.example .env`. Values are public `EXPO_PUBLIC_*` only and are bundled into the app, so never put a secret here. EAS builds use EAS environment variables.
+
+- `src/constants/env.ts` reads each variable with a static `process.env.EXPO_PUBLIC_*` expression (dynamic access is not inlined) and validates it: `getEnv()` throws `EnvConfigError` when a value is missing or not `https://`. The message names the variable and never echoes the value.
+- `getEnv()` is called during render in `useAppReadyGate`, so a bad or missing value reaches `AppErrorBoundary` (which hides the splash and shows the message) instead of failing at import time. It is never called at module scope. The service calls it again before use.
+- Values are inlined when the bundle is built: restart Metro with `npx expo start -c` after editing `.env`.
+- A new variable goes in `env.ts`, `.env.example`, `src/tests/setup.ts` (Jest sets the value there) and the EAS environments.
+
+## HTTP layer
+
+Decision record: [ADR 015](adr/015-http-client-and-third-party-content.md).
+
+- One Axios instance, `httpClient` (`src/services/http/httpClient.ts`): 10 s timeout, `withCredentials: false`, `Accept: application/json`. axios 1.20.0 (React Native uses its XHR adapter).
+- Only `src/services/**` may import `axios` (ESLint `no-restricted-imports`; tests are exempt). Screens and components go through TanStack Query hooks over typed service functions. Services pass absolute URLs from `getEnv()` (two hosts are planned: ZenQuotes now, Anthropic later).
+- Request interceptor: any URL that is not `https://` is rejected with `ERR_INSECURE_URL` before it is sent.
+- Response-error interceptor: every failure becomes a sanitized `HttpError` carrying only `status` and the Axios `code` (for example `ECONNABORTED`, `ERR_NETWORK`). Never the URL, headers, or request or response body. Do not log or rethrow raw Axios errors.
 
 ## Home check-in (feature)
 
@@ -109,6 +129,100 @@ Not verified: VoiceOver/TalkBack announcements were not audibly checked; iPhone 
 - `utils/` (`checkIn.test.ts`, `diaryPrompt.test.ts`, `postCheckIn.test.ts`)
 - `services/` (`entriesRepository.test.ts`, `promptsRepository.test.ts`)
 
+## Profile (feature)
+
+**What it does.** Profile (SPEC §1.7) shows a photo and a bio. It is a hidden tab reached from the Drawer (`src/app/(drawer)/(tabs)/profile.tsx`). It also shows the Daily Inspiration card below the bio (Slice B, [below](#daily-inspiration-card)); the bio and photo part is Slice A (offline). Decisions: [ADR 011](adr/011-profile-photo-storage.md), [ADR 012](adr/012-leave-guard-registry.md), [ADR 013](adr/013-live-text-size-relayout.md).
+
+**Modes.** View mode shows the avatar (`expo-image`, 120 circle, or a placeholder) and the bio, or "No bio yet. Use Edit profile to add one." Edit mode starts with the header pencil ("Edit profile"); X ("Cancel editing") and the check mark ("Save profile") replace it. The bio is multiline, capped at `BIO_LIMIT` (1000) with an "n / 1000" counter and "Character limit reached."; it is focused when edit mode starts. The photo can be changed only in edit mode, with "Remove photo" next to it. Save, Cancel, the avatar and Remove are disabled while the picker is open. Saving shows a "Profile saved" Snackbar; Edit presses are ignored for `EDIT_AFTER_SAVE_GUARD_MS` (1 s) after a save so a double tap on Save does not reopen edit mode.
+
+**Files.** `src/ui/screens/ProfileScreen/` (`ProfileScreen.tsx`, `.props.ts`, `useProfileScreen.ts`), `src/ui/components/ProfileAvatar/`, `src/ui/components/LeaveGuardProvider/`, `src/hooks/` (`useProfileQuery.ts`, `useSaveProfileMutation.ts`, `useLeaveGuard.ts`), `src/services/db/profileRepository.ts`, `src/services/storage/profilePhotoStorage.ts`, `src/utils/profile.ts`. Daily Inspiration: `src/ui/components/QuoteCard/` (`QuoteCard.tsx`, `.props.ts`, `useQuoteCard.ts`), `src/hooks/useDailyQuote.ts`, `src/services/zenquotes/zenQuotesService.ts`, `src/services/http/httpClient.ts`, `src/constants/env.ts`.
+
+**Data flow.**
+
+```mermaid
+flowchart LR
+  A[ProfileScreen] --> B[useProfileScreen: edit reducer]
+  B --> C[useProfileQuery]
+  B --> D[useSaveProfileMutation]
+  C --> E[profileRepository.getProfile + resolvePhotoUri]
+  D --> F[profilePhotoStorage: copy, sweep]
+  D --> G[profileRepository.saveProfile]
+  E --> H[(SQLite profile row)]
+  G --> H
+  D -->|onSuccess| I[invalidate queryKeys.profile]
+```
+
+**State placement.** The edit draft (mode, draft bio, draft photo change) is local to the screen hook (`useReducer`); nothing goes to Redux. The saved profile is TanStack Query data under `queryKeys.profile()` (`staleTime: Infinity`, since only this app writes it); the mutation invalidates it in its hook-level `onSuccess`. A ref blocks a second Save before the button re-renders as disabled.
+
+### Daily Inspiration card
+
+**What it does.** A card titled "Daily Inspiration" below the bio, in view and edit mode, and even if the profile failed to load (it is independent of the profile row). It shows a quote from ZenQuotes with its author. SPEC §1.7, D21.
+
+```mermaid
+flowchart LR
+  A[QuoteCard] --> B[useQuoteCard: announcement]
+  B --> C[useDailyQuote: queryKeys.quote localDate]
+  C --> D{MMKV quote_cache is from today?}
+  D -->|yes| E[return cached quote]
+  D -->|no| F[zenQuotesService.fetchRandomQuote]
+  F --> G[httpClient: Axios, HTTPS only]
+  G --> H[ZenQuotes: bare GET]
+  F -->|validated| I[write quote_cache via settingsStorage]
+  F -->|HttpError or bad body| J[fallback: cached quote of any date, or error]
+```
+
+**Rules.**
+- Fetched at most once per local day, across app restarts: the query function returns the MMKV cache when its `localDate` is today, otherwise fetches once and writes the cache before returning. `staleTime: Infinity`, `gcTime` one day.
+- Today is the device-local date (`localDateKeyFromDate`), re-read when the screen gains focus and when the app returns to the foreground (listener removed on unmount). Midnight rollover is therefore picked up only on the next focus or foreground, not while the screen sits open (see follow-ups).
+- On failure the last cached quote of any date is shown with the note "Couldn't load today's quote, so here's the last one." and a "Try again" button. With no cache the card shows "Couldn't load today's quote. Check your connection and try again." and "Try again". The error message and the fallback note are announced to screen readers each time they appear (again after each failed Try again), only while Profile is focused.
+- `retry: 0`: no automatic retries; the Try again button replaces them (the free tier is rate limited).
+- The cache (`quote_cache`, `{ q, a, localDate }`) is read and written only through `settingsStorage.ts`, and only by `useDailyQuote`. Cached text is re-validated on read. Only the last good quote is kept.
+- The request is a bare GET to `EXPO_PUBLIC_ZENQUOTES_URL` with no parameters and no user data.
+- The response must be `[{ q, a }]` with non-empty trimmed strings, capped at 500 code points (cut with an ellipsis). A response whose author is "zenquotes.io" is treated as the free tier's rate-limit pseudo-quote and rejected, so it is never shown or cached (**unverified** against ZenQuotes docs). The text is rendered only as plain `Text`, never as a link, markup or WebView.
+- "Powered by ZenQuotes.io" is visible plain text in every state (loading, quote, fallback, error). It is not a link.
+
+**Accessibility.** The title is a header; quote and author are one accessible item ("quote, by author"); loading has the label "Loading quote"; the button's visible label is "Try again" with the accessibility label "Try again loading the quote" (contains the visible label; tells it apart from Profile's own "Try again"). Text uses `on*`/`error` tokens on `surfaceVariant`, wraps and grows with the system text size (no caps, no fixed heights; the button keeps a 48 minimum height).
+
+**Tests.** `src/tests/__tests__/constants/env.test.ts`, `services/http/httpClient.test.ts`, `services/zenquotes/zenQuotesService.test.ts`, `hooks/useDailyQuote.test.tsx`, `ui/components/QuoteCard/` (`QuoteCard.test.tsx`, `useQuoteCard.test.tsx`), `app/startupInvalidEnv.test.tsx`, `config/eslintAxiosImport.test.ts`, plus the Profile screen test.
+
+### Photo and profile details
+
+**Photo lifecycle.**
+1. The system photo picker (no permission) returns a cache file; the draft keeps that URI until Save.
+2. Save (`saveProfile` in `useSaveProfileMutation.ts`) copies it to `<documents>/profile/<unique name>`, writes `bio` and the **file name only** to `profile.photo_uri`, then deletes every other file in that folder. If the database write fails, the new copy is deleted. If the picked cache file is gone, the user is asked to pick again.
+3. `useProfileQuery` resolves the file name to a displayable URI (`resolvePhotoUri`); a missing or unsafe file name shows the placeholder.
+4. `sweepPickerCache` deletes all files in `<cache>/ImagePicker/` after save, cancel, discard, leaving, replace or remove (Android also writes a pre-crop source copy), but not while the picker is open. The sweep owns that whole folder app-wide.
+5. `resetProfile` and `deleteAllProfilePhotos` exist for the future Delete-all (D30); nothing calls them yet.
+
+**Leave guard.** Leaving Profile mid-edit with unsaved changes (tab press, drawer item, Android back) shows a "Discard changes?" dialog ("Keep editing" / "Discard"); leaving discards the draft. Cancel (X) does not ask. JS Tabs keep screens mounted, so `beforeRemove` never fires; a registry (`LeaveGuardProvider` + `useLeaveGuard`) is asked by the Tabs `tabPress` listener, the drawer items and the hardware back handler ([ADR 012](adr/012-leave-guard-registry.md)).
+
+**Live text-size changes (app-wide).** `usePaperTheme` applies `withTextRelayoutPass(theme, useFontScaleRelayoutPass())`, which makes every Paper text re-measure after a system text-size change without remounting; tab labels use `textRelayoutStyle`. On Android, a font-scale change while the app stays in the foreground reaches JS only on the next resume. `ScreenHeader` is a plain-view header that copies Paper's MD3 layout (it is not `Appbar.Header`: on iOS Paper's `Surface` stops the bar growing, so large titles clipped). It has `minHeight: 64`, no `height`, and an uncapped wrapping title; the buttons are still Paper `Appbar.Action` / `BackAction` ([ADR 014](adr/014-screen-header-not-appbar.md)). Paper's implicit 1.5 caps are removed with `UNCAPPED_FONT_SCALE` (ESLint-enforced); see [ADR 010](adr/010-font-scale-caps.md), [ADR 013](adr/013-live-text-size-relayout.md).
+
+**Bio label.** The Bio input has no Paper floating label (it clipped at the largest text sizes). A visible "Bio" `Text` (`labelLarge`, `onSurfaceVariant`) sits above it, hidden from screen readers, and the input's `accessibilityLabel` is "Bio" (`BIO_LABEL`).
+
+**Known limitations / follow-ups (not fixed).**
+- iOS: drawer items clip at the largest text size (fixed item height in `AppDrawerContent`).
+- The "Discard changes?" dialog overflows the screen at the largest text size.
+- Android: the drawer's Settings item was once missing after a live font-scale change (seen once, not reproduced).
+- Android: a font-scale change while the app stays in the foreground stays stale until the app resumes (ADR 013).
+
+Open owner decisions for Daily Inspiration (not decided, not fixed):
+- **Attribution as a link.** ZenQuotes asks for "a visible link back to https://zenquotes.io/" (unverified wording, SPEC verification log). The card shows plain text, not a link, so this may be a compliance gap. A link would also be the one place the quote area opens a URL.
+- **Card copy.** The quote and author are plain text with no added quotation marks or dash; the button reads "Try again".
+- **Screen-reader label.** The group label "{quote}, by {author}" reads double punctuation when the quote ends in "." (for example "...a cage., by Anita Krizzan").
+- **Unfocused failure.** A fetch that fails while Profile is not focused is not announced when the user returns; the card still shows the message.
+- **Not verified on device.** The Android live-fetch success path and TalkBack / VoiceOver speech.
+- **Midnight rollover.** The quote changes at local midnight only on the next focus or foreground. A timer would update an open screen; it is an owner option.
+- **Terms and commercial use.** The ZenQuotes terms (updated 03/19/2023, unverified) limit site material to "personal, non-commercial use" and forbid copying without consent. This could affect caching the last quote and any commercial or ad-supported release.
+
+**Permissions and storage.** No permission is requested (the quote needs only the network, which has no runtime permission); the `expo-image-picker` plugin has all usage strings off and Android blocks `CAMERA`, `RECORD_AUDIO`, `READ_EXTERNAL_STORAGE` and `WRITE_EXTERNAL_STORAGE`. The photo folder sits inside the no-backup locations ([ADR 006](adr/006-no-backup.md)). `exif: false` does not strip metadata from the saved file (ADR 011).
+
+**States.** Loading and load error ("Couldn't load your profile."), save error ("Couldn't save your profile. Try again."), picker error ("Couldn't open your photos. Try again."), picked photo gone ("That photo is no longer available. Please pick it again."), "Photo removed". Error details are never logged (they could contain file paths or bio text).
+
+**Native change.** New native modules and plugin config: run `npx expo prebuild --clean` and make a new development build ([CONTRIBUTING](CONTRIBUTING.md)).
+
+**Tests.** Under `src/tests/__tests__/`: `ui/screens/ProfileScreen/ProfileScreen.test.tsx`, `ui/screens/ProfileScreen/useProfileScreen.test.ts`, `ui/components/ProfileAvatar/ProfileAvatar.test.tsx`, `hooks/useProfileQuery.test.tsx`, `hooks/useSaveProfileMutation.test.tsx`, `hooks/useLeaveGuard.test.tsx`, `hooks/useFontScaleRelayoutPass.test.ts`, `services/profileRepository.test.ts`, `services/profilePhotoStorage.test.ts`, `utils/profile.test.ts` and `config/eslintTextScaling.test.ts`. Related existing tests were extended (`ui/ScreenHeader.test.tsx`, `ui/AppDrawerContent.test.tsx`, `themes/paperTheme.test.tsx`, `app/navigation.test.tsx`). Mocks: `src/tests/__mocks__/expo-file-system.ts`, `expo-image-picker.ts`; helpers: `src/tests/helpers/fileSystemMock.ts`, `expoRouterFocusMock.ts`. As reported by the developer: 52+ suites, about 1100 tests, Profile files near 100% coverage (not re-run by the docs writer).
+
 ## Startup sequence
 
 On iOS, before any JS runs, `NoBackupAppDelegateSubscriber` (`modules/no-backup`) flags the data directories excluded from backup (D49). Then:
@@ -117,7 +231,7 @@ On iOS, before any JS runs, `NoBackupAppDelegateSubscriber` (`modules/no-backup`
 2. The root layout renders `AppProviders` (`src/ui/components/AppProviders/AppProviders.tsx`): GestureHandlerRootView → Redux → QueryClientProvider → PaperProvider (`ThemedPaperProvider`, `src/ui/components/ThemedPaperProvider/`) → `SQLiteProvider` → `AppReadyGate`.
 3. The Redux store is created with settings read synchronously from MMKV, so the first frame has the right theme (`hasApiKey` starts `false`).
 4. `SQLiteProvider` runs `onInit = migrateDbIfNeeded` (`src/services/db/migrations.ts`): connection setup (`PRAGMA foreign_keys = ON`, WAL), then pending migrations by `user_version`, each in a transaction. It renders nothing until this finishes.
-5. `AppReadyGate` runs `useAppBootstrap`: first-install cleanup, then derives `hasApiKey` from SecureStore. A SecureStore failure does not block startup. A timeout (`BOOTSTRAP_TIMEOUT_MS`, 4 s, in `src/constants/limits.ts`) also covers a call that never settles: the app becomes ready with `hasApiKey = false`, and if bootstrap finishes later its real result still updates `hasApiKey`.
+5. `AppReadyGate` first validates the env (`getEnv()`; a bad value throws to `AppErrorBoundary`), then runs `useAppBootstrap`: first-install cleanup, then derives `hasApiKey` from SecureStore. A SecureStore failure does not block startup. A timeout (`BOOTSTRAP_TIMEOUT_MS`, 4 s, in `src/constants/limits.ts`) also covers a call that never settles: the app becomes ready with `hasApiKey = false`, and if bootstrap finishes later its real result still updates `hasApiKey`.
 6. When bootstrap settles (or times out), `AppReadyGate` renders the app; its first layout calls `SplashScreen.hide()` once.
 7. `AppErrorBoundary` (exported as `ErrorBoundary` from the root layout) also hides the splash, so a startup failure such as a throwing migration shows an error instead of a stuck splash.
 
@@ -126,14 +240,15 @@ On iOS, before any JS runs, `NoBackupAppDelegateSubscriber` (`modules/no-backup`
 | Kind of state | Where | Example today |
 |---|---|---|
 | Used by one component | `useState` in the component hook | `useAppBootstrap` readiness |
-| Shared inside a screen | Screen hook | Home check-in form (`useReducer`) and snackbar visibility, both in `useHomeScreen` |
+| Shared inside a screen | Screen hook | Home check-in form (`useReducer`) and snackbar visibility, both in `useHomeScreen`; Profile edit draft in `useProfileScreen` |
 | Rarely changing subtree value | React Context | Paper theme, SQLite context (library-provided) |
 | Cross-screen, persisted or navigation-surviving | Redux slice | `settings` (persisted to MMKV) |
-| Local database data | TanStack Query over SQLite repositories | keys in `queryKeys.ts` (entries, prompts, profile, quote) |
-| Non-secret persisted values | MMKV via `settingsStorage.ts` | theme, reminder, flags |
+| Local database data | TanStack Query over SQLite repositories | keys in `queryKeys.ts` (entries, prompts, profile) |
+| Server data (third-party HTTP) | TanStack Query over a service on `httpClient`, with an MMKV fallback copy | Daily quote: `queryKeys.quote(localDate)` + `quote_cache` |
+| Non-secret persisted values | MMKV via `settingsStorage.ts` | theme, reminder, flags, last good quote (`quote_cache`) |
 | Secrets | SecureStore via `secureKeyStore.ts` | Anthropic API key |
 
-Details and rationale: [ADR 002](adr/002-state-and-storage-stack.md). Scales: [ADR 003](adr/003-scale-model.md). Dates: [ADR 004](adr/004-time-model.md). Theme: [ADR 005](adr/005-theme-contrast-option-c.md). Backups: [ADR 006](adr/006-no-backup.md). Repositories: [ADR 008](adr/008-repositories-over-structural-db-type.md).
+Details and rationale: [ADR 002](adr/002-state-and-storage-stack.md). Scales: [ADR 003](adr/003-scale-model.md). Dates: [ADR 004](adr/004-time-model.md). Theme: [ADR 005](adr/005-theme-contrast-option-c.md). Backups: [ADR 006](adr/006-no-backup.md). Repositories: [ADR 008](adr/008-repositories-over-structural-db-type.md). Photos: [ADR 011](adr/011-profile-photo-storage.md). Leave guard: [ADR 012](adr/012-leave-guard-registry.md). Text size: [ADR 010](adr/010-font-scale-caps.md), [ADR 013](adr/013-live-text-size-relayout.md). Header: [ADR 014](adr/014-screen-header-not-appbar.md). HTTP and third-party content: [ADR 015](adr/015-http-client-and-third-party-content.md).
 
 ## Adding a screen or feature
 
