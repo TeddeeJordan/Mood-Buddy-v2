@@ -16,8 +16,9 @@ const jestGlobals = {
 
 /**
  * Machine-checked conventions (CLAUDE.md → Navigation, Storage and security, Text scaling).
- * Flat config replaces a rule's options wholesale, so the override for the Anthropic service and
- * tests re-lists the navigation restrictions without the `readApiKey` one.
+ * Flat config replaces a rule's options wholesale, so each override re-lists what still applies:
+ * `src/services/**` drops the axios restriction; the Anthropic service and tests also drop
+ * `readApiKey`.
  */
 const navigationPaths = [
   {
@@ -41,6 +42,11 @@ const readApiKeyPattern = {
   group: ['@/services/storage/secureKeyStore', '**/secureKeyStore'],
   importNames: ['readApiKey'],
   message: 'Only the Anthropic service (src/services/anthropic/) may read the API key.',
+};
+const axiosPattern = {
+  group: ['axios', 'axios/*'],
+  message:
+    'Only src/services/** may import axios (use the shared httpClient there); screens and components use TanStack Query hooks over service functions.',
 };
 const noNativeTabsSyntax = [
   'error',
@@ -90,9 +96,19 @@ module.exports = defineConfig([
     rules: {
       'no-restricted-imports': [
         'error',
-        { paths: navigationPaths, patterns: [...navigationPatterns, readApiKeyPattern] },
+        { paths: navigationPaths, patterns: [...navigationPatterns, readApiKeyPattern, axiosPattern] },
       ],
       'no-restricted-syntax': noNativeTabsSyntax,
+    },
+  },
+  {
+    // Services may use axios (through src/services/http/httpClient.ts) but still not readApiKey.
+    files: ['src/services/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        { paths: navigationPaths, patterns: [...navigationPatterns, readApiKeyPattern] },
+      ],
     },
   },
   {

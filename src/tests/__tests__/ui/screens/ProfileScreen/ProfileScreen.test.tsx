@@ -12,6 +12,9 @@ import { useProfileRepository } from '@/hooks/useRepositories';
 import { resetFakeNavigation, routerFocus } from '@/tests/helpers/expoRouterFocusMock';
 import { fileSystemMock } from '@/tests/helpers/fileSystemMock';
 import { makeProviders } from '@/tests/helpers/renderWithProviders';
+import { fetchRandomQuote } from '@/services/zenquotes/zenQuotesService';
+import { storage } from '@/services/storage/mmkv';
+import { resetFetchRandomQuote, TEST_QUOTE } from '@/tests/helpers/zenQuotesMock';
 import { ProfileScreen } from '@/ui/screens/ProfileScreen/ProfileScreen';
 import {
   BIO_LIMIT_MESSAGE,
@@ -24,6 +27,9 @@ import {
 } from '@/ui/screens/ProfileScreen/useProfileScreen';
 
 jest.mock('@/hooks/useRepositories');
+jest.mock('@/services/zenquotes/zenQuotesService', () =>
+  require('@/tests/helpers/zenQuotesMock').zenQuotesServiceMock(),
+);
 jest.mock('expo-router', () => require('@/tests/helpers/expoRouterFocusMock').expoRouterMock());
 
 const fs = fileSystemMock();
@@ -37,6 +43,7 @@ interface Stored {
 }
 let stored: Stored;
 let saveProfileImpl: jest.Mock;
+const clients: { clear: () => void }[] = [];
 
 type RepoOverrides = { getProfile?: () => Promise<{ id: 1; bio: string; photo_uri: string | null }> };
 
@@ -51,6 +58,7 @@ async function renderProfile(initial: Stored = { bio: '', photo_uri: null }, ove
     resetProfile: jest.fn(),
   });
   const { queryClient, Wrapper } = makeProviders();
+  clients.push(queryClient);
   queryClient.setDefaultOptions({ queries: { retry: false }, mutations: { gcTime: 0, retry: 0 } });
   const registry = createLeaveGuardRegistry();
   const wrapper = ({ children }: { children: ReactNode }) =>
@@ -97,6 +105,8 @@ function expectShrinkingButton(name: string) {
 }
 
 beforeEach(() => {
+  storage.clearAll();
+  resetFetchRandomQuote(fetchRandomQuote);
   fs.__resetFileSystem();
   new Directory(PICKER_DIR).create({ intermediates: true });
   new Directory(PROFILE_DIR).create({ intermediates: true });
@@ -109,6 +119,8 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  // The quote query's 24 h gc timer would keep the Jest worker alive.
+  clients.splice(0).forEach((client) => client.clear());
   jest.restoreAllMocks();
 });
 
@@ -419,5 +431,38 @@ describe('ProfileScreen: discard dialog', () => {
       expect(registry.requestLeave(jest.fn())).toBe(false);
     });
     expect(screen.queryByText('Discard changes?')).toBeNull();
+  });
+});
+
+describe('ProfileScreen: Daily Inspiration card', () => {
+  it('shows the card in view mode', async () => {
+    await loaded({ bio: 'I like tea.', photo_uri: null });
+    expect(await screen.findByText(TEST_QUOTE.q)).toBeTruthy();
+    expect(screen.getByRole('header', { name: 'Daily Inspiration' })).toBeTruthy();
+    expect(screen.getByText('Powered by ZenQuotes.io')).toBeTruthy();
+  });
+
+  it('keeps the card in edit mode', async () => {
+    const { user } = await loaded();
+    await startEditing(user);
+    expect(await screen.findByText(TEST_QUOTE.q)).toBeTruthy();
+    expect(screen.getByText('Powered by ZenQuotes.io')).toBeTruthy();
+  });
+
+  it('shows the card even when the profile failed to load', async () => {
+    await renderProfile(undefined, {
+      getProfile: async () => {
+        throw new Error('db');
+      },
+    });
+    await screen.findByText(LOAD_ERROR_MESSAGE);
+    expect(await screen.findByText(TEST_QUOTE.q)).toBeTruthy();
+    expect(screen.getByText('Powered by ZenQuotes.io')).toBeTruthy();
+  });
+
+  it('fetches the quote once and caches it', async () => {
+    await loaded();
+    await screen.findByText(TEST_QUOTE.q);
+    expect(fetchRandomQuote).toHaveBeenCalledTimes(1);
   });
 });

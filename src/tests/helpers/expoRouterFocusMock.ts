@@ -1,7 +1,8 @@
 /**
  * A controllable `expo-router` for screen-hook tests: `useFocusEffect` runs its effect while
- * `routerFocus.focused` is true (set it with `routerFocus.set(false)` to simulate a blur), and
- * `useNavigation` returns one stable fake navigation. Use it as
+ * `routerFocus.focused` is true (set it with `routerFocus.set(false)` to simulate a blur),
+ * `useIsFocused` returns that same state (re-rendering on change), and `useNavigation` returns one
+ * stable fake navigation. Use it as
  * `jest.mock('expo-router', () => require('@/tests/helpers/expoRouterFocusMock').expoRouterMock());`
  * (the factory and the test share this module instance).
  */
@@ -40,18 +41,24 @@ export function resetFakeNavigation() {
   fakeNavigation.getParent.mockReset().mockImplementation(() => undefined);
 }
 
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+function useRouterFocused(): boolean {
+  return useSyncExternalStore(subscribe, () => routerFocus.focused);
+}
+
 export function expoRouterMock() {
   return {
     ...jest.requireActual('expo-router'),
     useNavigation: () => fakeNavigation,
+    useIsFocused: useRouterFocused,
     useFocusEffect: (effect: () => void | (() => void)) => {
-      const focused = useSyncExternalStore(
-        (listener) => {
-          listeners.add(listener);
-          return () => listeners.delete(listener);
-        },
-        () => routerFocus.focused,
-      );
+      const focused = useRouterFocused();
       useEffect(() => (focused ? effect() : undefined), [focused, effect]);
     },
     router: { navigate: jest.fn(), back: jest.fn() },

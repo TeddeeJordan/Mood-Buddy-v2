@@ -5,6 +5,7 @@ import { BIO_LIMIT } from '@/constants/limits';
 import { UNCAPPED_FONT_SCALE } from '@/constants/textScaling';
 import { useAppTheme } from '@/themes/useAppTheme';
 import { ProfileAvatar } from '@/ui/components/ProfileAvatar/ProfileAvatar';
+import { QuoteCard } from '@/ui/components/QuoteCard/QuoteCard';
 import { ScreenHeader } from '@/ui/components/ScreenHeader/ScreenHeader';
 
 import { makeStyles } from './ProfileScreen.props';
@@ -190,6 +191,9 @@ export function ProfileScreen() {
                 ) : null}
               </>
             )}
+            {/* Independent of the profile row: shows in view and edit mode, and even when the
+                profile failed to load (SPEC §1.7, D21). Below the bio, as in v1. */}
+            <QuoteCard />
           </View>
         </ScrollView>
         <Snackbar visible={snackbarVisible} onDismiss={dismissSnackbar} wrapperStyle={styles.snackbarWrapper}>

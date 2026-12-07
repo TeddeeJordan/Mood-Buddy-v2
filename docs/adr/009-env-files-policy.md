@@ -4,7 +4,7 @@
 
 ## Context
 
-The Axios feature will introduce the first environment variables. Expo bundles every `EXPO_PUBLIC_*` value into the app, so these values are public. We need a rule for what is committed and how builds get values.
+The Axios feature introduced the first environment variable (`EXPO_PUBLIC_ZENQUOTES_URL`). Expo bundles every `EXPO_PUBLIC_*` value into the app, so these values are public. We need a rule for what is committed and how builds get values.
 
 ## Decision
 
@@ -17,4 +17,5 @@ The Axios feature will introduce the first environment variables. Expo bundles e
 
 - No secret can leak through a committed env file, and the example file documents every variable.
 - A new developer must copy the file before the first run, and every new variable must be added to `.env.example` and to the EAS environments.
-- `.env.example` does not exist yet; it is added with the Axios feature.
+- `.env.example` now exists (added with the Axios / Daily Inspiration feature) and lists `EXPO_PUBLIC_ZENQUOTES_URL`.
+- `src/constants/env.ts` validates the values (https only) and `getEnv()` runs at startup, so a missing `.env` fails loudly instead of building a silently broken app. Values are inlined at bundle time: restart Metro with `-c` after editing `.env`.

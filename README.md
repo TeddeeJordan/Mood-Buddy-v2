@@ -3,8 +3,8 @@
 A rewrite of Mood Buddy, a private mood journal for iPhone and Android phones. You log mood,
 stress and anxiety; the data stays on the device in SQLite.
 
-**Status:** foundation only. The app shell (navigation, theme, storage, database schema and
-startup), the Home check-in and the offline part of Profile (bio and photo) are built; the other screens are placeholders. Feature work follows [docs/SPEC.md](docs/SPEC.md).
+**Status:** early. The app shell (navigation, theme, storage, database schema and
+startup), the Home check-in and Profile (bio, photo and the Daily Inspiration quote) are built; the other screens are placeholders. Feature work follows [docs/SPEC.md](docs/SPEC.md).
 
 ## Requirements
 
@@ -17,9 +17,14 @@ startup), the Home check-in and the offline part of Profile (bio and photo) are 
 
 ```bash
 yarn                       # install dependencies
+cp .env.example .env       # public config (the quote URL); .env is git-ignored
 npx expo run:ios           # or: npx expo run:android — builds and installs a development build
 npx expo start             # start the dev server for an installed development build
 ```
+
+The app refuses to start without a valid `.env` (it shows an error naming the missing variable).
+After changing `.env`, restart the dev server with a cleared cache: `npx expo start -c`. EAS builds
+take these values from EAS environment variables, not from a file.
 
 Cloud development builds: `npx eas-cli@latest build --profile development` (profiles in `eas.json`).
 
@@ -39,7 +44,7 @@ Add dependencies only with `npx expo install <package>`.
 ## Docs
 
 - [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md): getting started, done-gate and how decisions are recorded
-- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): folder map, startup sequence, state placement, adding a screen
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): folder map, startup sequence, environment variables, HTTP layer, state placement, adding a screen
 - [docs/adr/](docs/adr/README.md): architecture decision records
 - [docs/SPEC.md](docs/SPEC.md): product spec and decisions (D1 to D50)
 - [CHANGELOG.md](CHANGELOG.md): release notes
@@ -61,8 +66,11 @@ There are no accounts, no analytics and no backend. Your data stays on the devic
   permission. The photo is copied into the app's data folder on your device and stays there
   ([ADR 011](docs/adr/011-profile-photo-storage.md)). The copy keeps whatever metadata the picked file had
   (for example location); the app does not strip it.
-- **Network:** today the app makes no network calls of its own. Planned (not built yet): an
-  optional AI chat that calls the Anthropic API with a key you supply, and a daily quote from
-  ZenQuotes. Once those ship, they will be the only network calls.
+- **Network:** the app's only network call today is the Daily Inspiration quote on Profile, from
+  [ZenQuotes.io](https://zenquotes.io/). It is a plain request for a random quote, made at most once a
+  day, and it sends none of your data (no entries, bio, photo or identifiers beyond what any web
+  request carries, such as your IP address). Only the last quote is saved on the device so it can be
+  shown when you are offline. Planned (not built yet): an optional AI chat that calls the Anthropic
+  API with a key you supply. Together these will be the only network calls.
 
 Details: [ADR 006](docs/adr/006-no-backup.md).

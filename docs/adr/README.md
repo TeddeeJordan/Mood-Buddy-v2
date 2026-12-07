@@ -18,6 +18,7 @@ Short records of significant decisions. The full product decisions (D1–D50) li
 | [012](012-leave-guard-registry.md) | Leave-guard registry confirms before leaving a screen with unsaved edits | Accepted | §1.7 |
 | [013](013-live-text-size-relayout.md) | Live system text-size changes use a JS re-layout pass | Accepted | D48 |
 | [014](014-screen-header-not-appbar.md) | ScreenHeader is a plain-view header copying Paper's layout, not `Appbar.Header` (iOS `Surface` stops the bar growing) | Accepted | D48 |
+| [015](015-http-client-and-third-party-content.md) | One Axios instance (HTTPS only, sanitized errors); third-party quote text is validated and rendered as plain text | Accepted | D21, D23, §6.3 |
 
 ## Writing a new ADR
 

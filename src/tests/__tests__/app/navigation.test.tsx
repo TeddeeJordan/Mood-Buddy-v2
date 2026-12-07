@@ -3,6 +3,8 @@ import { Dimensions, StyleSheet } from 'react-native';
 
 import { queryClient } from '@/ui/components/AppProviders/useAppProviders';
 import { migrateDbIfNeeded } from '@/services/db/migrations';
+import { fetchRandomQuote } from '@/services/zenquotes/zenQuotesService';
+import { resetFetchRandomQuote } from '@/tests/helpers/zenQuotesMock';
 import { storage } from '@/services/storage/mmkv';
 import { NodeSqliteAdapter } from '@/tests/helpers/nodeSqliteAdapter';
 import { secureStoreMock } from '@/tests/helpers/secureStoreMock';
@@ -15,6 +17,10 @@ jest.mock('expo-sqlite', () => ({
   SQLiteProvider: ({ children }: { children: React.ReactNode }) => children,
   useSQLiteContext: () => mockDb,
 }));
+// Profile renders the Daily Inspiration card: never hit ZenQuotes (5 requests / 30 s on the free tier).
+jest.mock('@/services/zenquotes/zenQuotesService', () =>
+  require('@/tests/helpers/zenQuotesMock').zenQuotesServiceMock(),
+);
 jest.mock('expo-splash-screen', () => ({
   hide: jest.fn(),
   hideAsync: jest.fn(async () => undefined),
@@ -73,6 +79,7 @@ function visibleTabNames() {
 }
 
 beforeEach(() => {
+  resetFetchRandomQuote(fetchRandomQuote);
   mockDb = {};
   storage.clearAll();
   secureStoreMock().__resetSecureStore();
