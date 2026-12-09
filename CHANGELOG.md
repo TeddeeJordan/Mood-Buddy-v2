@@ -4,10 +4,19 @@ All notable changes to Mood Buddy v2 are recorded here. The format follows [Keep
 
 ## [Unreleased]
 
-The "Foundation" milestone (the app shell and infrastructure), the first slice of Home and Profile (bio, photo and the Daily Inspiration quote). Dashboard, Diary, Settings and Chat are still placeholders.
+The "Foundation" milestone (the app shell and infrastructure), the first slice of Home, Profile (bio, photo and the Daily Inspiration quote) and the Dashboard. Diary, Settings and Chat are still placeholders.
 
 ### Added
 
+- **Dashboard:** the Dashboard tab shows how you have been doing.
+  - Choose **Week** (last 7 days, one bar per day), **Month** (last 4 weeks, W1 to W4, where W4 is the last 7 days) or **Year** (last 12 calendar months). It opens on Week every time the app starts.
+  - Bar charts for Mood, Stress and Anxiety, with an emoji above each bar. Each chart says which way is "good": "Taller bar = better mood", "Taller bar = more stress", "Taller bar = more anxiety". A day with several check-ins counts once (the day's average), so busy days don't outweigh others in Month and Year.
+  - "Top Stressors" and "Top Anxiety Triggers" show the five most common words from your notes in the same period. Accented and non-Latin words are kept ("café", "работа"); apostrophes are dropped ("don't" counts as "dont").
+  - "Daily Streak" counts the days in a row you have checked in, ending today or yesterday. At 0 it says "Log your mood today to start your streak!".
+  - It updates right after a check-in, when you come back to the app, and at midnight.
+  - Check-ins saved "tomorrow" in another time zone count as today.
+  - Screen readers read each chart as one item that lists every day, week or month in words (for example "Monday: Content" or "Week 1, 10 to 16 November: Stressed, high stress"), and each word cloud as a list of words with how often they appear.
+  - At large text sizes the Year chart shows every third month name (Jan, Apr, Jul, Oct) and hides the emoji so the bars stay readable; screen readers still hear all 12 months.
 - **Mood check-in (Home):** pick how you feel, your stress level and your anxiety level, then tap Submit. If stress or anxiety is high, you can add up to three short notes (50 characters each) about what is causing it. If you skip a row, "Please choose one." appears under it and screen readers announce what is missing. After saving you see "Saved! Your mood has been recorded." Each check-in also creates a diary prompt, and diary prompts older than 90 days are removed. Screen readers read each choice as a word, not a number. The top stress choice (the leftmost stress tile) is labelled "Crushed". On iOS, VoiceOver reads "Saved! Your mood has been recorded." without it being cut off by other announcements. On Android, changing the system Font size keeps your unsaved check-in (choices, notes and counter) and re-sizes the text; changing Display size still restarts the screen and loses an unsaved draft. AI chat after a check-in is not available yet.
 
 - **Daily Inspiration (Profile):** a card below your bio shows a quote and its author. It appears in both viewing and editing mode.
@@ -52,9 +61,18 @@ The "Foundation" milestone (the app shell and infrastructure), the first slice o
 - Text in inputs, helper messages, checkbox labels and menu items no longer has a hidden 1.5x size limit (the library's default); it follows the system text size.
 - The empty Profile message changed from "Tap the pencil to add a bio..." to "No bio yet. Use Edit profile to add one."
 
+### Fixed
+
+- Screen titles no longer break in the middle of a word at the largest iOS text sizes ("Dashboar / d"): a title too wide for the header row moves below the header buttons and uses the full width.
+- Dashboard on iOS: at the second-largest accessibility text size the Stress and Anxiety chart captions could show as one cut-off line ("Taller bar = more stre") instead of wrapping. The cause was a one-pixel rounding loss in React Native's layout that left the text box slightly too short for its second line. Wrapping text on the Dashboard (chart titles, captions and Week/Month day labels, word-cloud text, streak text, the Week/Month/Year selector labels and the error message) now has a quarter-point of extra space below it so this can't happen.
+- Dashboard (compared with the original app): charts and word clouds now have text alternatives for screen readers; the Week/Month/Year selector tells screen readers which range is selected and shows it with a check mark, not colour alone; bars, word colours and empty-day stubs meet contrast minimums (no faded text); the Dashboard no longer shows stale data after a check-in; and it no longer reads every entry on each visit (one bounded query plus a list of logged days).
+
 ### Known issues
 
-- At the largest iOS text size, menu (drawer) items can be cut off.
+- Dashboard at the largest iOS text sizes: on the Week chart the right edge of the emoji above the bars can be cut off (seen at the largest size on iOS, on 375pt and 402pt phones, because the emoji is wider than the roughly 48pt day column; not seen in Month or Year, on Android, or at the second-largest size). The bars and labels are not affected. Owner decision (2026-12-11): shipped as a known issue; revisit (for example with a compact Week view at large text, or hiding the emoji there, which is a layout change, not a text-size cap) by changing ADR 010/016.
+- Dashboard at the largest iOS text sizes: a word in "Top Stressors" or "Top Anxiety Triggers" that is wider than the card breaks between letters (for example "deadlin / e"); every letter stays visible and screen readers read the whole word. The most frequent word is drawn at about 93pt at the largest size, and "deadline" then needs about 351pt, while the word has 287pt of room on a 375pt phone (314pt on 402), so it can't fit without making the text smaller. Owner decision (2026-12-10): kept as is, with nothing capped; revisit by changing ADR 010/016.
+- Dashboard at large iOS text sizes: the Week chart's day labels "We" and "Mo" break between letters ("W / e") from the second-largest accessibility size on a 402pt phone (from the third-largest on a 375pt phone), because each day column is only about 44 to 48pt wide. Screen readers are not affected (they hear full day names). Owner decision (2026-12-10): shipped as a known issue; revisit (for example with a compact Week view like the Year one) by changing ADR 016.
+- At the largest iOS text size, menu (drawer) items can be cut off at the bottom of letters (their height is fixed by the UI library; this was already so before the Dashboard).
 - At the largest text size, the "Discard changes?" box can be taller than the screen.
 - On Android, the menu's Settings item was once missing after changing the text size while the app was open (not reproduced).
 - On Android, a text size change made while the app stays open shows up only when you come back to the app.

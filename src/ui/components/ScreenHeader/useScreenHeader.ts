@@ -1,7 +1,10 @@
-import { Platform } from 'react-native';
+import { useState } from 'react';
+import { type NativeSyntheticEvent, Platform, type TextLayoutEventData, useWindowDimensions } from 'react-native';
 import { router, useNavigation } from 'expo-router';
 import { DrawerActions } from 'expo-router/react-navigation';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { hasMidWordBreak } from '@/utils/textLayout';
 
 import type { ScreenHeaderLayout, ScreenHeaderProps } from './ScreenHeader.props';
 
@@ -16,10 +19,22 @@ const MAX_TRAILING_ACTIONS_CENTRED = 2;
  *
  * Layout mirrors Paper 5.15.3 `Appbar.Header` (see ScreenHeader.props.ts): safe-area top inset as
  * padding, the larger horizontal inset on both sides, iOS `center-aligned` / Android `small` title.
+ *
+ * **Stacked layout.** At the largest text sizes a one-word title can be wider than the space between
+ * the actions (e.g. "Dashboard" at iOS AX4/AX5), and the line breaker then splits the word
+ * ("Dashboar" / "d"). When the title's laid-out lines show such a break (`hasMidWordBreak`), the
+ * header switches to a stacked layout: the actions on their own row, the title below at full width
+ * (like an iOS large title). The decision is kept for the current title, font scale, window width
+ * and actions, and re-measured in the inline layout when any of them changes. No font-size cap.
  */
-export function useScreenHeader({ variant = 'menu', actions }: Pick<ScreenHeaderProps, 'variant' | 'actions'>) {
+export function useScreenHeader({
+  title,
+  variant = 'menu',
+  actions,
+}: Pick<ScreenHeaderProps, 'title' | 'variant' | 'actions'>) {
   const navigation = useNavigation();
   const { top, left, right } = useSafeAreaInsets();
+  const { width, fontScale } = useWindowDimensions();
   const openDrawer = () => navigation.dispatch(DrawerActions.openDrawer());
   const goBack = () => router.back();
 
@@ -36,5 +51,14 @@ export function useScreenHeader({ variant = 'menu', actions }: Pick<ScreenHeader
   // Paper balances a centred title with an action-sized spacer when there is no trailing action.
   const showTrailingSpacer = centerTitle && trailingCount === 0;
 
-  return { openDrawer, goBack, layout, showTrailingSpacer };
+  // The layout inputs the stacked decision was made for; a change re-measures inline.
+  const layoutKey = `${title}|${fontScale}|${width}|${left}|${right}|${variant}|${trailingCount}`;
+  const [stackedFor, setStackedFor] = useState<string | null>(null);
+  const stacked = stackedFor === layoutKey;
+
+  const onTitleTextLayout = (event: NativeSyntheticEvent<TextLayoutEventData>) => {
+    if (!stacked && hasMidWordBreak(event.nativeEvent.lines)) setStackedFor(layoutKey);
+  };
+
+  return { openDrawer, goBack, layout, showTrailingSpacer, stacked, onTitleTextLayout };
 }

@@ -262,8 +262,11 @@ describe('Profile route and the unsaved-changes leave guard', () => {
 });
 
 describe('live font scale wiring', () => {
-  afterEach(() => {
-    Dimensions.set({ window: { ...Dimensions.get('window'), fontScale: 1 }, screen: { ...Dimensions.get('screen'), fontScale: 1 } });
+  // The app is still mounted here, so the change re-renders its listeners: wrap it in act.
+  afterEach(async () => {
+    await act(async () => {
+      Dimensions.set({ window: { ...Dimensions.get('window'), fontScale: 1 }, screen: { ...Dimensions.get('screen'), fontScale: 1 } });
+    });
   });
 
   it('the tab labels get the re-layout marker (tabBarLabelStyle) after a text-size change', async () => {

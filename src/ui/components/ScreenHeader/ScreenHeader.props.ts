@@ -77,6 +77,16 @@ export const makeStyles = (theme: AppTheme, layout: ScreenHeaderLayout) =>
       textAlign: layout.centerTitle ? 'center' : 'left',
     },
     trailingSpacer: { width: HEADER_TRAILING_SPACER_WIDTH },
+    // Stacked layout (a one-word title too wide for the inline title column; see useScreenHeader):
+    // the actions on the bar row, pushed apart, and the title below at the full header width. A
+    // centred title gets no side padding (its margins are symmetric anyway); a left-aligned one
+    // lines up with the leading action's 4 inset.
+    actionsSpacer: { flex: 1 },
+    stackedTitleContainer: {
+      paddingHorizontal: layout.centerTitle ? 0 : 4,
+      paddingBottom: 8,
+      alignItems: layout.centerTitle ? 'center' : 'stretch',
+    },
     // 48x48 touch target (>= 44pt iOS / 48dp Android); see ICON_BUTTON_TOUCH_TARGET.
     action: ICON_BUTTON_TOUCH_TARGET,
   });

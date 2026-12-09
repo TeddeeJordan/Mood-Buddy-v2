@@ -1,3 +1,4 @@
+import { dashboardQueryWindow } from '@/hooks/useDashboardData';
 import { createEntriesRepository, mapEntryRow } from '@/services/db/entriesRepository';
 import { migrateDbIfNeeded } from '@/services/db/migrations';
 import { NodeSqliteAdapter } from '@/tests/helpers/nodeSqliteAdapter';
@@ -171,6 +172,35 @@ describe('getDistinctLocalDates / getLatestLocalDate', () => {
 
   it('returns an empty list when there are no entries', async () => {
     expect(await createEntriesRepository(db).getDistinctLocalDates()).toEqual([]);
+  });
+});
+
+describe('Dashboard window queries', () => {
+  it('the Year window up to today + MAX_DAYS_AHEAD returns entries dated after today (D46)', async () => {
+    const repo = createEntriesRepository(db);
+    const today = k('2026-12-08');
+    const { start, end } = dashboardQueryWindow(today);
+    expect(start).toBe('2026-01-01');
+    expect(end).toBe('2026-12-10');
+    // Written 00:30 on 10 Dec in Kiritimati (+14:00) = 9 Dec 10:30 UTC: two days "ahead" of a
+    // device in Honolulu, still inside the window.
+    await repo.insertEntryWithPrompt(entry({ timestamp: '2026-12-09T10:30:00.000Z', tz_offset_min: 840 }), 'p', NOW);
+    // Before the window: 31 Dec 2025 local.
+    await repo.insertEntryWithPrompt(entry({ timestamp: '2025-12-31T12:00:00.000Z', tz_offset_min: 0 }), 'p', NOW);
+    // First day of the window.
+    await repo.insertEntryWithPrompt(entry({ timestamp: '2026-01-01T00:10:00.000Z', tz_offset_min: 0 }), 'p', NOW);
+    const rows = await repo.getEntriesInLocalRange(start, end);
+    expect(rows.map((r) => r.timestamp)).toEqual(['2026-01-01T00:10:00.000Z', '2026-12-09T10:30:00.000Z']);
+  });
+
+  it('getDistinctLocalDates de-duplicates by write-time local date across mixed offsets', async () => {
+    const repo = createEntriesRepository(db);
+    // Same UTC instant, different offsets: 8 Oct in Tokyo, 7 Oct in New York.
+    await repo.insertEntryWithPrompt(entry({ timestamp: '2026-10-07T20:00:00.000Z', tz_offset_min: 540 }), 'p', NOW);
+    await repo.insertEntryWithPrompt(entry({ timestamp: '2026-10-07T20:00:00.000Z', tz_offset_min: -300 }), 'p', NOW);
+    // Another 8 Oct entry written in UTC.
+    await repo.insertEntryWithPrompt(entry({ timestamp: '2026-10-08T08:00:00.000Z', tz_offset_min: 0 }), 'p', NOW);
+    expect(await repo.getDistinctLocalDates()).toEqual(['2026-10-08', '2026-10-07']);
   });
 });
 

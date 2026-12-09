@@ -19,6 +19,7 @@ Short records of significant decisions. The full product decisions (D1–D50) li
 | [013](013-live-text-size-relayout.md) | Live system text-size changes use a JS re-layout pass | Accepted | D48 |
 | [014](014-screen-header-not-appbar.md) | ScreenHeader is a plain-view header copying Paper's layout, not `Appbar.Header` (iOS `Surface` stops the bar growing) | Accepted | D48 |
 | [015](015-http-client-and-third-party-content.md) | One Axios instance (HTTPS only, sanitized errors); third-party quote text is validated and rendered as plain text | Accepted | D21, D23, §6.3 |
+| [016](016-dashboard-charts-plain-views.md) | Dashboard charts drawn with plain Views (no chart library), one word-only text alternative per chart | Accepted | §1.4, §3.5, §5.6, D22, D31, D46 |
 
 ## Writing a new ADR
 

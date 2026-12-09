@@ -1,8 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
-import { useFocusEffect } from 'expo-router';
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { AppState } from 'react-native';
+import { useCallback, useMemo, useState } from 'react';
 
+import { useTodayKey } from '@/hooks/useTodayKey';
 import { queryKeys } from '@/services/query/queryKeys';
 import { readQuoteCache, writeQuoteCache } from '@/services/storage/settingsStorage';
 import {
@@ -12,7 +11,6 @@ import {
   type Quote,
 } from '@/services/zenquotes/zenQuotesService';
 import type { LocalDateKey } from '@/types/dates';
-import { localDateKeyFromDate } from '@/utils/dates';
 
 /** Keep an unused day's quote in memory for a day. */
 export const QUOTE_GC_TIME_MS = 24 * 60 * 60 * 1000;
@@ -57,23 +55,6 @@ export interface DailyQuote {
   /** Changes on every failed attempt, so a repeated failure can be announced again. 0 before any. */
   errorUpdatedAt: number;
   retry: () => void;
-}
-
-/** The device-local date, re-read when the screen gains focus or the app returns to the foreground. */
-function useTodayKey(): LocalDateKey {
-  const [today, setToday] = useState<LocalDateKey>(() => localDateKeyFromDate());
-  const refresh = useCallback(() => setToday(localDateKeyFromDate()), []);
-
-  useFocusEffect(refresh);
-
-  useEffect(() => {
-    const subscription = AppState.addEventListener('change', (status) => {
-      if (status === 'active') refresh();
-    });
-    return () => subscription.remove();
-  }, [refresh]);
-
-  return today;
 }
 
 /**

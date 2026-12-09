@@ -1,9 +1,9 @@
-import { fireEvent, screen } from '@testing-library/react-native';
-import { Platform, StyleSheet } from 'react-native';
+import { act, fireEvent, screen } from '@testing-library/react-native';
+import { Dimensions, Platform, StyleSheet } from 'react-native';
 import { router, useNavigation } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { MIN_TOUCH_TARGET } from '@/constants/touchTarget';
+import { ICON_BUTTON_TOUCH_TARGET, MIN_TOUCH_TARGET } from '@/constants/touchTarget';
 import { iconButtonContainerStyle } from '@/tests/helpers/touchTarget';
 import { renderWithProviders } from '@/tests/helpers/renderWithProviders';
 import { HEADER_MIN_HEIGHT, HEADER_TRAILING_SPACER_WIDTH } from '@/ui/components/ScreenHeader/ScreenHeader.props';
@@ -238,6 +238,185 @@ describe('ScreenHeader', () => {
         />,
       );
       expect(ref.current).not.toBeNull();
+    });
+  });
+
+  describe('stacked layout (a title word too wide for the inline title column)', () => {
+    /** Fires the title's onTextLayout with these line texts, as the native text layout would. */
+    async function layOutTitle(title: string, ...texts: string[]) {
+      await act(async () => {
+        await fireEvent(screen.getByText(title), 'textLayout', {
+          nativeEvent: { lines: texts.map((text) => ({ text })) },
+        });
+      });
+    }
+    const stackedTitle = () => screen.queryByTestId('screen-header-stacked-title');
+    const original = { window: Dimensions.get('window'), screen: Dimensions.get('screen') };
+    /** Sets the window as RN does on a size or text-size change (useWindowDimensions listens). */
+    function setWindow(width: number, fontScale: number) {
+      Dimensions.set({
+        window: { ...original.window, width, fontScale },
+        screen: { ...original.screen, width, fontScale },
+      });
+    }
+    async function changeWindow(width: number, fontScale: number) {
+      await act(async () => setWindow(width, fontScale));
+    }
+
+    beforeEach(() => setWindow(375, 3.571));
+    // Still mounted here (RNTL unmounts later), so the change re-renders: wrap it in act.
+    afterEach(async () => {
+      await act(async () => Dimensions.set(original));
+    });
+
+    it('stays inline when the title fits or wraps between words', async () => {
+      await renderWithProviders(<ScreenHeader title="Dashboard" />);
+      await layOutTitle('Dashboard', 'Dashboard');
+      expect(stackedTitle()).toBeNull();
+      await layOutTitle('Dashboard', 'Daily ', 'Dashboard');
+      expect(stackedTitle()).toBeNull();
+    });
+
+    it('moves the title below the actions, at full width, when a word breaks mid-word', async () => {
+      setOS('ios');
+      await renderWithProviders(<ScreenHeader title="Dashboard" />);
+      await layOutTitle('Dashboard', 'Dashboar', 'd');
+      const container = stackedTitle();
+      expect(container).not.toBeNull();
+      // Full header width: no flex share next to the actions, no side padding for a centred title.
+      const flat = StyleSheet.flatten(container?.props.style);
+      expect(flat).toMatchObject({ paddingHorizontal: 0, alignItems: 'center' });
+      expect(flat).not.toHaveProperty('width');
+      expect(flat).not.toHaveProperty('flex');
+      // Still the uncapped header text, still a header for screen readers.
+      expect(screen.getByRole('header', { name: 'Dashboard' }).props.maxFontSizeMultiplier).toBeUndefined();
+      // The bar row keeps its 64 minimum and the menu action, but not the title or the spacer.
+      expect(ancestorStyles(screen.getByText('Dashboard')).some((s) => s.minHeight === HEADER_MIN_HEIGHT)).toBe(false);
+      expect(screen.getByLabelText('Open menu')).toBeTruthy();
+      expect(ancestorStyles(screen.getByText('Dashboard')).some((s) => s.height !== undefined)).toBe(false);
+    });
+
+    it('keeps trailing actions (in order) and aligns a left-aligned title with the 4 inset', async () => {
+      setOS('android');
+      await renderWithProviders(<ScreenHeader title="Profile" actions={twoActions} />);
+      await layOutTitle('Profile', 'Profi', 'le');
+      expect(StyleSheet.flatten(stackedTitle()?.props.style)).toMatchObject({ paddingHorizontal: 4, alignItems: 'stretch' });
+      const labels = screen.getAllByRole('button').map((b) => b.props.accessibilityLabel);
+      expect(labels).toEqual(['Open menu', 'Cancel editing', 'Save profile']);
+    });
+
+    it('with the back variant keeps "Go back" first, then the actions, and no menu', async () => {
+      setOS('android');
+      await renderWithProviders(<ScreenHeader title="Profile" variant="back" actions={twoActions} />);
+      await layOutTitle('Profile', 'Profi', 'le');
+      expect(stackedTitle()).not.toBeNull();
+      const labels = screen.getAllByRole('button').map((b) => b.props.accessibilityLabel);
+      expect(labels).toEqual(['Go back', 'Cancel editing', 'Save profile']);
+      expect(screen.queryByLabelText('Open menu')).toBeNull();
+    });
+
+    it('has no 52 trailing spacer when stacked (iOS, no actions), unlike inline', async () => {
+      setOS('ios');
+      await renderWithProviders(<ScreenHeader title="Title" />);
+      expect(barChildWidths()).toContain(HEADER_TRAILING_SPACER_WIDTH);
+      await layOutTitle('Title', 'Tit', 'le');
+      expect(stackedTitle()).not.toBeNull();
+      const widths: unknown[] = [];
+      for (let n: ReturnType<typeof screen.getByText> | null = screen.getByLabelText('Open menu'); n; n = n.parent) {
+        if (StyleSheet.flatten(n.props.style)?.minHeight === HEADER_MIN_HEIGHT) {
+          widths.push(...n.children.map((c) => (typeof c === 'string' ? undefined : StyleSheet.flatten(c.props.style)?.width)));
+          break;
+        }
+      }
+      expect(widths.length).toBeGreaterThan(0);
+      expect(widths).not.toContain(HEADER_TRAILING_SPACER_WIDTH);
+    });
+
+    it('keeps the 64 minimum on the actions row and the touch target on every action', async () => {
+      setOS('android');
+      await renderWithProviders(<ScreenHeader title="Profile" variant="back" actions={twoActions} />);
+      await layOutTitle('Profile', 'Profi', 'le');
+      const bar = screen.getByLabelText('Go back').parent;
+      let node: typeof bar = bar;
+      while (node && StyleSheet.flatten(node.props.style)?.minHeight !== HEADER_MIN_HEIGHT) node = node.parent;
+      expect(node).not.toBeNull();
+      expect(StyleSheet.flatten(node?.props.style)).not.toHaveProperty('height');
+      for (const label of ['Go back', 'Cancel editing', 'Save profile']) {
+        expect(iconButtonContainerStyle(screen.getByLabelText(label))).toMatchObject({
+          width: ICON_BUTTON_TOUCH_TARGET.width,
+          height: ICON_BUTTON_TOUCH_TARGET.height,
+        });
+      }
+    });
+
+    it('re-measures inline when a safe-area inset changes (left, then right)', async () => {
+      const view = await renderWithProviders(<ScreenHeader title="Dashboard" />);
+      await layOutTitle('Dashboard', 'Dashboar', 'd');
+      expect(stackedTitle()).not.toBeNull();
+      jest.mocked(useSafeAreaInsets).mockReturnValue({ top: 47, left: 44, right: 0, bottom: 34 });
+      await view.rerender(<ScreenHeader title="Dashboard" />);
+      expect(stackedTitle()).toBeNull();
+      await layOutTitle('Dashboard', 'Dashboar', 'd');
+      expect(stackedTitle()).not.toBeNull();
+      jest.mocked(useSafeAreaInsets).mockReturnValue({ top: 47, left: 44, right: 20, bottom: 34 });
+      await view.rerender(<ScreenHeader title="Dashboard" />);
+      expect(stackedTitle()).toBeNull();
+    });
+
+    it('does not re-measure when only the top inset changes (it does not narrow the title)', async () => {
+      const view = await renderWithProviders(<ScreenHeader title="Dashboard" />);
+      await layOutTitle('Dashboard', 'Dashboar', 'd');
+      jest.mocked(useSafeAreaInsets).mockReturnValue({ top: 20, left: 0, right: 0, bottom: 34 });
+      await view.rerender(<ScreenHeader title="Dashboard" />);
+      expect(stackedTitle()).not.toBeNull();
+    });
+
+    it('re-measures inline when the number of actions changes', async () => {
+      const view = await renderWithProviders(<ScreenHeader title="Profile" actions={twoActions} />);
+      await layOutTitle('Profile', 'Profi', 'le');
+      expect(stackedTitle()).not.toBeNull();
+      await view.rerender(<ScreenHeader title="Profile" actions={twoActions.slice(0, 1)} />);
+      expect(stackedTitle()).toBeNull();
+      await layOutTitle('Profile', 'Profi', 'le');
+      expect(stackedTitle()).not.toBeNull();
+      await view.rerender(<ScreenHeader title="Profile" actions={threeActions} />);
+      expect(stackedTitle()).toBeNull();
+    });
+
+    it('re-measures inline when the variant changes', async () => {
+      const view = await renderWithProviders(<ScreenHeader title="Dashboard" />);
+      await layOutTitle('Dashboard', 'Dashboar', 'd');
+      await view.rerender(<ScreenHeader title="Dashboard" variant="back" />);
+      expect(stackedTitle()).toBeNull();
+    });
+
+    it('a font-scale decrease after a stacked decision returns to inline once a correct layout arrives', async () => {
+      await renderWithProviders(<ScreenHeader title="Dashboard" />);
+      await layOutTitle('Dashboard', 'Dashboar', 'd');
+      expect(stackedTitle()).not.toBeNull();
+      await changeWindow(375, 2);
+      expect(stackedTitle()).toBeNull();
+      await layOutTitle('Dashboard', 'Dashboard');
+      expect(stackedTitle()).toBeNull();
+      expect(screen.getByRole('header', { name: 'Dashboard' })).toBeTruthy();
+    });
+
+    it('ignores later layouts while stacked, and re-measures inline when the layout inputs change', async () => {
+      const view = await renderWithProviders(<ScreenHeader title="Dashboard" />);
+      await layOutTitle('Dashboard', 'Dashboar', 'd');
+      await layOutTitle('Dashboard', 'Dashboard');
+      expect(stackedTitle()).not.toBeNull();
+      await changeWindow(375, 1);
+      expect(stackedTitle()).toBeNull();
+      // Back to exactly the inputs it was decided for: the decision still holds.
+      await changeWindow(375, 3.571);
+      expect(stackedTitle()).not.toBeNull();
+      // A wider window or a new title is measured inline again too.
+      await changeWindow(402, 3.571);
+      expect(stackedTitle()).toBeNull();
+      await layOutTitle('Dashboard', 'Dashboar', 'd');
+      await view.rerender(<ScreenHeader title="Settings" />);
+      expect(stackedTitle()).toBeNull();
     });
   });
 

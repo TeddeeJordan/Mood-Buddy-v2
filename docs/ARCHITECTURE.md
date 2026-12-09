@@ -1,6 +1,6 @@
 # Architecture
 
-A short map of the code as it is today (foundation, the Home check-in and Profile, including the Daily Inspiration quote; Dashboard, Diary, Settings and Chat are placeholders). Rules live in [../CLAUDE.md](../CLAUDE.md); decisions in [SPEC.md](SPEC.md) and [adr/](adr/README.md).
+A short map of the code as it is today (foundation, the Home check-in, Profile including the Daily Inspiration quote, and the Dashboard; Diary, Settings and Chat are placeholders). Rules live in [../CLAUDE.md](../CLAUDE.md); decisions in [SPEC.md](SPEC.md) and [adr/](adr/README.md).
 
 ## Folder map
 
@@ -8,9 +8,9 @@ A short map of the code as it is today (foundation, the Home check-in and Profil
 |---|---|
 | `src/app/` | Expo Router routes (D38). Thin: re-export a screen plus route options. `_layout.tsx` (root Stack), `(drawer)/_layout.tsx`, `(drawer)/(tabs)/_layout.tsx` and screens `index`, `dashboard`, `diary`, `profile`, `settings`; `chat.tsx` |
 | `src/ui/screens/` | One folder per screen (`HomeScreen`, `DashboardScreen`, `DiaryScreen`, `ProfileScreen`, `SettingsScreen`, `ChatScreen`) |
-| `src/ui/components/` | Shared components: `QuoteCard` (Profile's Daily Inspiration card), `AppProviders`, `ThemedPaperProvider`, `AppReadyGate`, `AppErrorBoundary`, `AppDrawerContent`, `ScreenHeader` (title, optional trailing `actions`), `EmojiPicker` (one radio row per scale), `NoteFields` (three note inputs), `LeaveGuardProvider` (shared leave-guard registry around the Drawer), `ProfileAvatar` (photo or placeholder) |
-| `src/ui/widgets/` | Small reusable widgets: `HapticTabButton`, `EmojiTile` (one radio tile), `TabBarIcon` (`TabBarIcon`, `useTabBarIcon`, `TabSelectedContext`: renders only the visible tab icon layer) |
-| `src/hooks/` | Cross-screen hooks: `useAppBootstrap`, `useQueryFocusManager`, `useRepositories` (binds repositories to the SQLite connection; the seam screen tests mock), `useCheckInMutation`, `useProfileQuery`, `useDailyQuote` (today's quote through TanStack Query; the only reader/writer of `quote_cache`), `useSaveProfileMutation`, `useLeaveGuard` (leave-guard registry and hooks), `useFontScaleRelayoutPass`, `useScrollIntoView` (scrolls a focused field into view above the keyboard with a 16pt margin; used by Home via `NoteFields`) |
+| `src/ui/components/` | Shared components: `BarChartCard`, `WordCloudCard`, `StreakCard` (Dashboard cards), `QuoteCard` (Profile's Daily Inspiration card), `AppProviders`, `ThemedPaperProvider`, `AppReadyGate`, `AppErrorBoundary`, `AppDrawerContent`, `ScreenHeader` (title, optional trailing `actions`), `EmojiPicker` (one radio row per scale), `NoteFields` (three note inputs), `LeaveGuardProvider` (shared leave-guard registry around the Drawer), `ProfileAvatar` (photo or placeholder) |
+| `src/ui/widgets/` | Small reusable widgets: `RangeSelector` (Dashboard Week/Month/Year tablist), `HapticTabButton`, `EmojiTile` (one radio tile), `TabBarIcon` (`TabBarIcon`, `useTabBarIcon`, `TabSelectedContext`: renders only the visible tab icon layer) |
+| `src/hooks/` | Cross-screen hooks: `useTodayKey` (device-local date, re-read on focus/foreground, optional midnight timer), `useDashboardData` (Dashboard queries), `useAppBootstrap`, `useQueryFocusManager`, `useRepositories` (binds repositories to the SQLite connection; the seam screen tests mock), `useCheckInMutation`, `useProfileQuery`, `useDailyQuote` (today's quote through TanStack Query; the only reader/writer of `quote_cache`), `useSaveProfileMutation`, `useLeaveGuard` (leave-guard registry and hooks), `useFontScaleRelayoutPass`, `useScrollIntoView` (scrolls a focused field into view above the keyboard with a 16pt margin; used by Home via `NoteFields`) |
 | `src/services/db/` | SQLite: `migrations.ts`, `schema.v1.ts`, repositories: `entriesRepository` and `promptsRepository` are implemented (factories over the structural `SqlDatabase` type, [ADR 008](adr/008-repositories-over-structural-db-type.md)); `profileRepository` (`createProfileRepository`: `getProfile`, `saveProfile` upsert, `resetProfile`) is also on `SqlDatabase` |
 | `src/services/storage/` | `mmkv.ts` (single instance), `settingsStorage.ts` (typed MMKV access), `secureKeyStore.ts` (API key in SecureStore), `profilePhotoStorage.ts` (profile photo files and the picker cache sweep), `firstRun.ts`, `backupExclusion.ts` (JS wrapper for the `NoBackup` module, verification only) |
 | `src/services/http/` | `httpClient.ts`: the single Axios instance, `HttpError`, HTTPS and error-sanitizing interceptors |
@@ -18,8 +18,8 @@ A short map of the code as it is today (foundation, the Home check-in and Profil
 | `src/services/query/` | `queryClient.ts`, `queryKeys.ts` (includes `quote(localDate)`) |
 | `src/state/` | Redux: `store.ts`, `settingsSlice.ts`, `persistSettings.ts` (MMKV middleware), `hooks.ts` |
 | `src/themes/` | `palettes.ts`, `paperTheme.ts`, `useAppTheme.ts`, `contrast.ts` |
-| `src/constants/` | `database.ts`, `limits.ts`, `scales.ts`, `storageKeys.ts`, `textScaling.ts` (`UNCAPPED_FONT_SCALE`, relayout delay), `env.ts` (validated public env, `getEnv()`), `dataLocations.ts` (where data lives, incl. `PROFILE_PHOTO_DIR`; no-backup rule) |
-| `src/utils/` | `dates.ts`, `tabAccessibility.ts`, `checkIn.ts` (form to new entry), `diaryPrompt.ts` (prompt text), `postCheckIn.ts` (what follows a save), `profile.ts` (bio clamp and counter text) |
+| `src/constants/` | `dashboard.ts` (ranges, chart sizes, captions, stop words, Dashboard text), `database.ts`, `limits.ts`, `scales.ts`, `storageKeys.ts`, `textScaling.ts` (`UNCAPPED_FONT_SCALE`, relayout delay, `TEXT_ROUNDING_GUARD`), `env.ts` (validated public env, `getEnv()`), `dataLocations.ts` (where data lives, incl. `PROFILE_PHOTO_DIR`; no-backup rule) |
+| `src/utils/` | `dashboard.ts` (buckets, streak, chart summaries), `wordCloud.ts` (D22 tokeniser, top words), `dates.ts`, `tabAccessibility.ts`, `checkIn.ts` (form to new entry), `diaryPrompt.ts` (prompt text), `postCheckIn.ts` (what follows a save), `profile.ts` (bio clamp and counter text) |
 | `src/types/` | `dates.ts`, `db.ts` (rows and `SqlDatabase`), `settings.ts` |
 | `src/tests/` | `__tests__/`, `__mocks__/`, `helpers/`, `setup.ts` |
 | `modules/no-backup/` | Local Expo module, iOS only, autolinked from `./modules`: an AppDelegate subscriber marks `Documents/` and `Library/Application Support/` excluded from backup at every launch (D49, [ADR 006](adr/006-no-backup.md)) |
@@ -196,7 +196,7 @@ flowchart LR
 
 **Leave guard.** Leaving Profile mid-edit with unsaved changes (tab press, drawer item, Android back) shows a "Discard changes?" dialog ("Keep editing" / "Discard"); leaving discards the draft. Cancel (X) does not ask. JS Tabs keep screens mounted, so `beforeRemove` never fires; a registry (`LeaveGuardProvider` + `useLeaveGuard`) is asked by the Tabs `tabPress` listener, the drawer items and the hardware back handler ([ADR 012](adr/012-leave-guard-registry.md)).
 
-**Live text-size changes (app-wide).** `usePaperTheme` applies `withTextRelayoutPass(theme, useFontScaleRelayoutPass())`, which makes every Paper text re-measure after a system text-size change without remounting; tab labels use `textRelayoutStyle`. On Android, a font-scale change while the app stays in the foreground reaches JS only on the next resume. `ScreenHeader` is a plain-view header that copies Paper's MD3 layout (it is not `Appbar.Header`: on iOS Paper's `Surface` stops the bar growing, so large titles clipped). It has `minHeight: 64`, no `height`, and an uncapped wrapping title; the buttons are still Paper `Appbar.Action` / `BackAction` ([ADR 014](adr/014-screen-header-not-appbar.md)). Paper's implicit 1.5 caps are removed with `UNCAPPED_FONT_SCALE` (ESLint-enforced); see [ADR 010](adr/010-font-scale-caps.md), [ADR 013](adr/013-live-text-size-relayout.md).
+**Live text-size changes (app-wide).** `usePaperTheme` applies `withTextRelayoutPass(theme, useFontScaleRelayoutPass())`, which makes every Paper text re-measure after a system text-size change without remounting; tab labels use `textRelayoutStyle`. On Android, a font-scale change while the app stays in the foreground reaches JS only on the next resume. `ScreenHeader` is a plain-view header that copies Paper's MD3 layout (it is not `Appbar.Header`: on iOS Paper's `Surface` stops the bar growing, so large titles clipped). It has `minHeight: 64`, no `height`, and an uncapped wrapping title; when the title's laid-out lines show a word broken mid-word (e.g. "Dashboard" at iOS AX4/AX5), it stacks: actions on the bar row, the title below at full width. The buttons are still Paper `Appbar.Action` / `BackAction` ([ADR 014](adr/014-screen-header-not-appbar.md)). Paper's implicit 1.5 caps are removed with `UNCAPPED_FONT_SCALE` (ESLint-enforced); see [ADR 010](adr/010-font-scale-caps.md), [ADR 013](adr/013-live-text-size-relayout.md).
 
 **Bio label.** The Bio input has no Paper floating label (it clipped at the largest text sizes). A visible "Bio" `Text` (`labelLarge`, `onSurfaceVariant`) sits above it, hidden from screen readers, and the input's `accessibilityLabel` is "Bio" (`BIO_LABEL`).
 
@@ -223,6 +223,60 @@ Open owner decisions for Daily Inspiration (not decided, not fixed):
 
 **Tests.** Under `src/tests/__tests__/`: `ui/screens/ProfileScreen/ProfileScreen.test.tsx`, `ui/screens/ProfileScreen/useProfileScreen.test.ts`, `ui/components/ProfileAvatar/ProfileAvatar.test.tsx`, `hooks/useProfileQuery.test.tsx`, `hooks/useSaveProfileMutation.test.tsx`, `hooks/useLeaveGuard.test.tsx`, `hooks/useFontScaleRelayoutPass.test.ts`, `services/profileRepository.test.ts`, `services/profilePhotoStorage.test.ts`, `utils/profile.test.ts` and `config/eslintTextScaling.test.ts`. Related existing tests were extended (`ui/ScreenHeader.test.tsx`, `ui/AppDrawerContent.test.tsx`, `themes/paperTheme.test.tsx`, `app/navigation.test.tsx`). Mocks: `src/tests/__mocks__/expo-file-system.ts`, `expo-image-picker.ts`; helpers: `src/tests/helpers/fileSystemMock.ts`, `expoRouterFocusMock.ts`. As reported by the developer: 52+ suites, about 1100 tests, Profile files near 100% coverage (not re-run by the docs writer).
 
+## Dashboard (feature)
+
+**What it does.** The Dashboard tab (SPEC §1.4, §3.5; route `src/app/(drawer)/(tabs)/dashboard.tsx`) shows a Week / Month / Year selector, bar charts for Mood, Stress and Anxiety, "Top Stressors" and "Top Anxiety Triggers" word clouds and the Daily Streak. Decision: [ADR 016](adr/016-dashboard-charts-plain-views.md).
+
+**Files.**
+
+| File | Role |
+|---|---|
+| `src/ui/screens/DashboardScreen/` | `DashboardScreen.tsx` (layout and states), `useDashboardScreen.ts` (range state, `today`, queries, derived charts, word clouds and streak, retry, error announcement) |
+| `src/ui/components/BarChartCard/` | Title, caption and plain-View bars; the plot is one accessible image with a word-only summary |
+| `src/ui/components/WordCloudCard/` | Wrapping words sized by count, or the empty text; one accessible group |
+| `src/ui/components/StreakCard/` | 🔥 + count, "n days in a row", hint at 0; one accessible group |
+| `src/ui/widgets/RangeSelector/` | `tablist` of three `tab`s with `accessibilityState.selected`, a check icon and a `primaryUi` border |
+| `src/hooks/useDashboardData.ts` | `useDashboardEntries(today)`, `useStreakDates()`, `dashboardQueryWindow(today)` |
+| `src/hooks/useTodayKey.ts` | Device-local date; `{ refreshAtMidnight: true }` adds a timer to the next local midnight (Dashboard only) |
+| `src/utils/dashboard.ts`, `src/utils/wordCloud.ts` | Pure calculations; every function takes `today` |
+
+**Data flow.**
+
+```mermaid
+flowchart LR
+  T[useTodayKey<br/>focus, foreground, midnight] --> S[useDashboardScreen]
+  S --> Q1["useDashboardEntries<br/>entries.range(yearStart, today+2)"]
+  S --> Q2["useStreakDates<br/>entries.localDates()"]
+  Q1 --> R[(entriesRepository<br/>SQLite)]
+  Q2 --> R
+  Q1 --> D["toDatedEntries (D20 + D46 clamp)<br/>→ entriesInWindow(range)"]
+  D --> B["buildBuckets ×3 (D31 day means)<br/>chartSummary"]
+  D --> W["topWords ×2 (D22)"]
+  Q2 --> K[computeStreak]
+  H[useCheckInMutation onSuccess] -. invalidate entries.all .-> Q1
+  H -. invalidate entries.all .-> Q2
+```
+
+- **One query for all ranges:** entries from the first day of the month 11 months back to today + `MAX_DAYS_AHEAD` (2, for D46). Week, Month and Year are computed in memory, so switching range never queries or flashes a spinner. Both queries use `staleTime: Infinity`; the entries query keeps the previous day's data (`keepPreviousData`) while a new day's key loads.
+- **Buckets:** Week = 7 local days (labels Su to Sa, read as full day names); Month = 4 rolling 7-day windows W1 to W4 (W4 = last 7 days, read with their date span); Year = 12 calendar months (read as "January 2026"). Each entry's day is its write-time local date (D20), clamped to today (D46); a day collapses to its mean first, then buckets average the day means (D31).
+- **Word clouds:** stress or anxiety notes of the entries in the same local-date window as the bars. Lower-case, apostrophes removed, split on non-letters (`\p{L}`, with the D22 fallback behind `splitWords`), words longer than 2 code points that are not stop words; top 5, ties in first-seen order.
+- **Streak:** distinct local dates, clamped to today; counts back from today, or from yesterday if today has no entry.
+- **Refresh:** a check-in invalidates `entries.all` (both keys). A changed day (focus, foreground, or the midnight timer) changes the entries key. Any future write to entries (Diary delete, delete-all, import) must invalidate `entries.all`.
+
+**States.** Loading: a spinner labelled "Loading dashboard". Error (either query failed): "Couldn't load your dashboard." and "Try again" (refetches only the failed query), announced on both platforms while the Dashboard is focused, again after each failed Try again; no partial charts. While a Try again runs the error card stays and the button shows loading and is disabled (a refetch of a query without data resets it to pending in TanStack Query v5, so the screen hook tracks the retry itself). Empty: stubs in every chart, summaries say "No check-ins in the last 7 days", the word clouds show the old empty text and the streak shows its hint. The selected range is local state and resets to Week on launch.
+
+**Large text.** All text is uncapped Paper `Text`. In the Year view at `fontScale ≥ 1.5` only Jan, Apr, Jul and Oct are labelled and the bar emoji are hidden; the 12 columns are split into four groups of three and each label gets its group's full width (`compactLabelCells`), aligned towards its own column: start-aligned when its month is the first of the group, centred when it is the middle one, end-aligned when it is the last (one alignment per window). Three columns hold "Jan"/"Oct" at iOS AX5 on a 375pt phone (about 78pt available, about 68pt needed). Screen readers still hear all 12 months. Wrapping text on the Dashboard screen, cards and RangeSelector (chart titles, captions and Week/Month day labels, word-cloud text, streak text, RangeSelector labels, the error message) carries `paddingBottom: TEXT_ROUNDING_GUARD` (0.25pt): without it, RN/Yoga pixel rounding on iOS can leave a two-line text box one pixel short, and TextKit then draws the text as one clipped line (seen at AX4 on the Stress/Anxiety captions; ADR 016). Word chips can take the full row and break between letters when a word is wider than the card (e.g. "deadline" at AX5 needs ≈ 351pt, the chip has 287pt on a 375pt phone); no cap or shrink-to-fit (owner decision 2026-12-10: kept as is; revisitable by changing ADR 010/016). Week day labels "We"/"Mo" break between letters from AX4 on a 402pt phone (AX3 on 375): shipped as a known issue (owner decision 2026-12-10, ADR 016).
+
+**Device QA (2026-12-10; iPhone 17 Pro 402dp, iPhone SE 375dp, Pixel 9 Pro XL emulator 448dp).** Verified: `\p{L}` splitting on Hermes (iOS and Android), Year compact labels at iOS AX1 to AX5 and Android 1.5/2.0, the stacked header at AX4/AX5, live text-size changes, the caption fix, per-day means, the Android Try again path, the streak card, and refresh after a check-in. Not verified: midnight rollover, the stacked header with trailing actions, screen-reader speech and roles, Android Anxiety/streak cards at large text. Full list and follow-ups in the SPEC verification log (Rev 10).
+
+**Dashboard known limitations (not fixed).**
+- Word chips wider than the card break between letters at AX4/AX5 (owner decision, kept as is).
+- Week/Month day labels "We"/"Mo" break at large text (owner decision, known issue).
+- iOS Week view at AX5: the right edge of the emoji above the bars is clipped (emoji wider than the ~48pt day column on 402dp and 375dp; not in Month, Year, Android or AX4). Owner decision 2026-12-11: shipped as a known issue; revisit by changing ADR 010/016. A fix would be a compact Week layout at large text or hiding the emoji there (a layout change, not a cap).
+- The iOS rounding guard (`TEXT_ROUNDING_GUARD`) is applied on the Dashboard only; other screens may need it (follow-up: AX4 sweep or a shared wrapping Text component).
+
+**Tests.** `utils/dashboard.test.ts`, `utils/wordCloud.test.ts`, `constants/dashboard.test.ts`, `hooks/useTodayKey.test.tsx`, `hooks/useDashboardData.test.tsx`, `services/entriesRepository.test.ts` (Dashboard window), `ui/screens/DashboardScreen/`, `ui/components/{BarChartCard,WordCloudCard,StreakCard}/`, `ui/widgets/RangeSelector/`.
+
 ## Startup sequence
 
 On iOS, before any JS runs, `NoBackupAppDelegateSubscriber` (`modules/no-backup`) flags the data directories excluded from backup (D49). Then:
@@ -239,7 +293,7 @@ On iOS, before any JS runs, `NoBackupAppDelegateSubscriber` (`modules/no-backup`
 
 | Kind of state | Where | Example today |
 |---|---|---|
-| Used by one component | `useState` in the component hook | `useAppBootstrap` readiness |
+| Used by one component | `useState` in the component hook | `useAppBootstrap` readiness; Dashboard range (`useDashboardScreen`) |
 | Shared inside a screen | Screen hook | Home check-in form (`useReducer`) and snackbar visibility, both in `useHomeScreen`; Profile edit draft in `useProfileScreen` |
 | Rarely changing subtree value | React Context | Paper theme, SQLite context (library-provided) |
 | Cross-screen, persisted or navigation-surviving | Redux slice | `settings` (persisted to MMKV) |
@@ -248,7 +302,7 @@ On iOS, before any JS runs, `NoBackupAppDelegateSubscriber` (`modules/no-backup`
 | Non-secret persisted values | MMKV via `settingsStorage.ts` | theme, reminder, flags, last good quote (`quote_cache`) |
 | Secrets | SecureStore via `secureKeyStore.ts` | Anthropic API key |
 
-Details and rationale: [ADR 002](adr/002-state-and-storage-stack.md). Scales: [ADR 003](adr/003-scale-model.md). Dates: [ADR 004](adr/004-time-model.md). Theme: [ADR 005](adr/005-theme-contrast-option-c.md). Backups: [ADR 006](adr/006-no-backup.md). Repositories: [ADR 008](adr/008-repositories-over-structural-db-type.md). Photos: [ADR 011](adr/011-profile-photo-storage.md). Leave guard: [ADR 012](adr/012-leave-guard-registry.md). Text size: [ADR 010](adr/010-font-scale-caps.md), [ADR 013](adr/013-live-text-size-relayout.md). Header: [ADR 014](adr/014-screen-header-not-appbar.md). HTTP and third-party content: [ADR 015](adr/015-http-client-and-third-party-content.md).
+Details and rationale: [ADR 002](adr/002-state-and-storage-stack.md). Scales: [ADR 003](adr/003-scale-model.md). Dates: [ADR 004](adr/004-time-model.md). Theme: [ADR 005](adr/005-theme-contrast-option-c.md). Backups: [ADR 006](adr/006-no-backup.md). Repositories: [ADR 008](adr/008-repositories-over-structural-db-type.md). Photos: [ADR 011](adr/011-profile-photo-storage.md). Leave guard: [ADR 012](adr/012-leave-guard-registry.md). Text size: [ADR 010](adr/010-font-scale-caps.md), [ADR 013](adr/013-live-text-size-relayout.md). Header: [ADR 014](adr/014-screen-header-not-appbar.md). HTTP and third-party content: [ADR 015](adr/015-http-client-and-third-party-content.md). Dashboard charts: [ADR 016](adr/016-dashboard-charts-plain-views.md).
 
 ## Adding a screen or feature
 
